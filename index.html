@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>간호사 월간 근무표 생성기</title>
+  <style>
+    :root {
+      --bg: #f5efe4;
+      --panel: #fffaf2;
+      --ink: #253031;
+      --accent: #b55632;
+      --accent-soft: #f0d1b5;
+      --line: #d7c5b3;
+      --day: #fff3d9;
+      --evening: #d8ebf2;
+      --night: #d7d8f9;
+      --off: #e8efe1;
+      --shadow: 0 18px 40px rgba(37, 48, 49, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: "Pretendard", "Apple SD Gothic Neo", sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at top left, rgba(181, 86, 50, 0.15), transparent 30%),
+        linear-gradient(180deg, #f8f3eb 0%, #f2eadb 100%);
+      min-height: 100vh;
+    }
+
+    .page {
+      width: min(1200px, calc(100% - 32px));
+      margin: 32px auto 48px;
+    }
+
+    .hero {
+      margin-bottom: 24px;
+      padding: 28px;
+      border-radius: 28px;
+      background: linear-gradient(135deg, rgba(181, 86, 50, 0.95), rgba(145, 63, 39, 0.92));
+      color: white;
+      box-shadow: var(--shadow);
+    }
+
+    .hero h1 {
+      margin: 0 0 8px;
+      font-size: clamp(2rem, 4vw, 3.2rem);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+
+    .hero p {
+      margin: 0;
+      max-width: 700px;
+      line-height: 1.6;
+      opacity: 0.92;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 360px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid rgba(215, 197, 179, 0.8);
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    .controls {
+      padding: 22px;
+      position: sticky;
+      top: 16px;
+    }
+
+    .section-title {
+      margin: 0 0 16px;
+      font-size: 1.1rem;
+    }
+
+    .group {
+      margin-bottom: 18px;
+    }
+
+    .grid-two {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    input,
+    textarea,
+    select {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 12px 14px;
+      font: inherit;
+      color: var(--ink);
+      background: #fffdf9;
+    }
+
+    textarea {
+      min-height: 180px;
+      resize: vertical;
+      line-height: 1.5;
+    }
+
+    .hint {
+      margin-top: 8px;
+      font-size: 0.88rem;
+      line-height: 1.5;
+      color: rgba(37, 48, 49, 0.8);
+    }
+
+    .button-row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .nurse-role-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 14px;
+      max-height: 320px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .nurse-role-item {
+      display: grid;
+      grid-template-columns: 1fr 112px;
+      gap: 10px;
+      align-items: center;
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #fffdf9;
+    }
+
+    .nurse-role-name {
+      font-size: 0.95rem;
+      font-weight: 600;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font: inherit;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.16s ease, opacity 0.16s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    .primary {
+      background: var(--accent);
+      color: white;
+    }
+
+    .secondary {
+      background: var(--accent-soft);
+      color: var(--ink);
+    }
+
+    .results {
+      padding: 22px;
+      overflow: hidden;
+    }
+
+    .status {
+      margin-bottom: 16px;
+      padding: 14px 16px;
+      border-radius: 16px;
+      background: #fff5ec;
+      border: 1px solid #eed8c7;
+      line-height: 1.5;
+    }
+
+    .status.error {
+      background: #fff0f0;
+      border-color: #efc7c7;
+      color: #8a2f2f;
+    }
+
+    .legend,
+    .summary {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      background: #f7efe4;
+      border: 1px solid var(--line);
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 999px;
+    }
+
+    .table-wrap {
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      background: white;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 860px;
+    }
+
+    th,
+    td {
+      border-bottom: 1px solid #eee2d2;
+      border-right: 1px solid #eee2d2;
+      padding: 10px 8px;
+      text-align: center;
+      font-size: 0.92rem;
+    }
+
+    th:first-child,
+    td:first-child {
+      position: sticky;
+      left: 0;
+      background: #fffaf2;
+      z-index: 1;
+      text-align: left;
+      font-weight: 700;
+      min-width: 120px;
+    }
+
+    thead th {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: #fdf5ea;
+    }
+
+    thead th:first-child {
+      z-index: 3;
+    }
+
+    .shift-D { background: var(--day); }
+    .shift-E { background: var(--evening); }
+    .shift-N { background: var(--night); }
+    .shift-O { background: var(--off); }
+
+    .footnote {
+      margin-top: 14px;
+      font-size: 0.88rem;
+      color: rgba(37, 48, 49, 0.78);
+      line-height: 1.5;
+    }
+
+    @media (max-width: 980px) {
+      .layout {
+        grid-template-columns: 1fr;
+      }
+
+      .controls {
+        position: static;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <section class="hero">
+      <h1>간호사 월간 근무표 생성기</h1>
+      <p>한달치 근무표를 빠르게 생성하고 표 형태로 확인할 수 있습니다. 모든 간호사에게는 매일 <code>D</code>, <code>E</code>, <code>N</code>, <code>O</code> 중 하나가 정확히 배정됩니다.</p>
+    </section>
+
+    <div class="layout">
+      <section class="card controls">
+        <h2 class="section-title">입력</h2>
+
+        <div class="group grid-two">
+          <div>
+            <label for="year">연도</label>
+            <input id="year" type="number" min="2020" max="2100" />
+          </div>
+          <div>
+            <label for="month">월</label>
+            <input id="month" type="number" min="1" max="12" />
+          </div>
+        </div>
+
+        <div class="group">
+          <label for="nurses">간호사 목록</label>
+          <textarea id="nurses" placeholder="한 줄에 한 명씩 입력하세요.&#10;예:&#10;김민지&#10;박서윤&#10;이하늘"></textarea>
+          <div class="hint">이름이 중복되면 자동으로 제거합니다. 아래에서 각 간호사의 등급을 `신임 / 보통 / 선임`으로 설정할 수 있습니다.</div>
+          <div id="nurseRoleList" class="nurse-role-list"></div>
+        </div>
+
+        <div class="group">
+          <label>평일 필요 인원</label>
+          <div class="grid-two">
+            <div>
+              <label for="weekdayDayCount">데이(D)</label>
+              <input id="weekdayDayCount" type="number" min="0" value="3" />
+            </div>
+            <div>
+              <label for="weekdayEveningCount">이브닝(E)</label>
+              <input id="weekdayEveningCount" type="number" min="0" value="3" />
+            </div>
+            <div>
+              <label for="weekdayNightCount">나이트(N)</label>
+              <input id="weekdayNightCount" type="number" min="0" value="2" />
+            </div>
+          </div>
+        </div>
+
+        <div class="group">
+          <label>주말 필요 인원</label>
+          <div class="grid-two">
+            <div>
+              <label for="weekendDayCount">데이(D)</label>
+              <input id="weekendDayCount" type="number" min="0" value="2" />
+            </div>
+            <div>
+              <label for="weekendEveningCount">이브닝(E)</label>
+              <input id="weekendEveningCount" type="number" min="0" value="2" />
+            </div>
+            <div>
+              <label for="weekendNightCount">나이트(N)</label>
+              <input id="weekendNightCount" type="number" min="0" value="2" />
+            </div>
+          </div>
+          <div class="hint">토요일과 일요일은 이 값으로 배정합니다. 남는 인원은 자동으로 오프(O)로 배정됩니다.</div>
+        </div>
+
+        <div class="button-row">
+          <button class="primary" id="generateBtn">근무표 생성</button>
+          <button class="secondary" id="csvBtn">CSV 다운로드</button>
+        </div>
+      </section>
+
+      <section class="card results">
+        <div id="status" class="status">왼쪽 정보를 입력한 뒤 근무표를 생성해보세요.</div>
+
+        <div class="legend">
+          <span class="chip"><span class="dot" style="background: var(--day);"></span>D: Day</span>
+          <span class="chip"><span class="dot" style="background: var(--evening);"></span>E: Evening</span>
+          <span class="chip"><span class="dot" style="background: var(--night);"></span>N: Night</span>
+          <span class="chip"><span class="dot" style="background: var(--off);"></span>O: Off</span>
+        </div>
+
+        <div id="summary" class="summary"></div>
+        <div class="table-wrap">
+          <table id="scheduleTable">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="footnote">현재 버전은 평일/주말 필요 인원 분리와 연속 근무 제약을 함께 검사합니다. `N -> D`, `N -> E`, `E -> D` 같은 금지 패턴도 함께 막습니다. 조건이 너무 빡빡하면 해당 월에 대해 배정 가능한 해를 찾지 못할 수 있습니다.</div>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const yearInput = document.getElementById("year");
+    const monthInput = document.getElementById("month");
+    const nursesInput = document.getElementById("nurses");
+    const weekdayDayCountInput = document.getElementById("weekdayDayCount");
+    const weekdayEveningCountInput = document.getElementById("weekdayEveningCount");
+    const weekdayNightCountInput = document.getElementById("weekdayNightCount");
+    const weekendDayCountInput = document.getElementById("weekendDayCount");
+    const weekendEveningCountInput = document.getElementById("weekendEveningCount");
+    const weekendNightCountInput = document.getElementById("weekendNightCount");
+    const generateBtn = document.getElementById("generateBtn");
+    const csvBtn = document.getElementById("csvBtn");
+    const nurseRoleList = document.getElementById("nurseRoleList");
+    const statusBox = document.getElementById("status");
+    const summaryBox = document.getElementById("summary");
+    const table = document.getElementById("scheduleTable");
+    const thead = table.querySelector("thead");
+    const tbody = table.querySelector("tbody");
+
+    let currentSchedule = null;
+    let nurseRoleState = {};
+
+    function setDefaults() {
+      const today = new Date();
+      yearInput.value = today.getFullYear();
+      monthInput.value = today.getMonth() + 1;
+      nursesInput.value = [
+        "김민지",
+        "박서윤",
+        "이하늘",
+        "최다은",
+        "정유진",
+        "송지우",
+        "한소라",
+        "윤채원",
+        "강다인",
+        "오세린",
+        "문가영",
+        "임서현",
+        "배지민",
+        "조수빈",
+        "백예린"
+      ].join("\n");
+      nurseRoleState = {
+        "김민지": "new",
+        "박서윤": "new",
+        "이하늘": "new",
+        "최다은": "senior",
+        "정유진": "senior",
+        "송지우": "senior",
+        "한소라": "senior",
+        "윤채원": "senior",
+        "강다인": "senior",
+        "오세린": "senior",
+        "문가영": "senior",
+        "임서현": "senior",
+        "배지민": "senior",
+        "조수빈": "senior",
+        "백예린": "senior"
+      };
+    }
+
+    function getDaysInMonth(year, month) {
+      return new Date(year, month, 0).getDate();
+    }
+
+    function uniqueNames(rawText) {
+      const seen = new Set();
+      return rawText
+        .split("\n")
+        .map((name) => name.trim())
+        .filter((name) => {
+          if (!name || seen.has(name)) {
+            return false;
+          }
+          seen.add(name);
+          return true;
+        });
+    }
+
+    function syncRoleState(nurses) {
+      const nextState = {};
+      nurses.forEach((nurse, index) => {
+        nextState[nurse] = nurseRoleState[nurse] || (index < 3 ? "new" : "senior");
+      });
+      nurseRoleState = nextState;
+    }
+
+    function renderRoleEditors() {
+      const nurses = uniqueNames(nursesInput.value);
+      syncRoleState(nurses);
+      nurseRoleList.innerHTML = "";
+
+      nurses.forEach((nurse) => {
+        const item = document.createElement("div");
+        item.className = "nurse-role-item";
+
+        const name = document.createElement("div");
+        name.className = "nurse-role-name";
+        name.textContent = nurse;
+
+        const select = document.createElement("select");
+        [
+          { value: "new", label: "신임" },
+          { value: "regular", label: "보통" },
+          { value: "senior", label: "선임" }
+        ].forEach((optionData) => {
+          const option = document.createElement("option");
+          option.value = optionData.value;
+          option.textContent = optionData.label;
+          select.appendChild(option);
+        });
+        select.value = nurseRoleState[nurse];
+        select.addEventListener("change", (event) => {
+          nurseRoleState[nurse] = event.target.value;
+        });
+
+        item.appendChild(name);
+        item.appendChild(select);
+        nurseRoleList.appendChild(item);
+      });
+    }
+
+    function isWeekend(year, month, day) {
+      const weekDay = new Date(year, month - 1, day).getDay();
+      return weekDay === 0 || weekDay === 6;
+    }
+
+    function getNeedsForDay(year, month, day, needs) {
+      return isWeekend(year, month, day) ? needs.weekend : needs.weekday;
+    }
+
+    function countTrailing(history, shiftCode) {
+      let count = 0;
+
+      for (let index = history.length - 1; index >= 0; index -= 1) {
+        if (history[index] !== shiftCode) {
+          break;
+        }
+        count += 1;
+      }
+
+      return count;
+    }
+
+    function countTrailingWorking(history) {
+      let count = 0;
+
+      for (let index = history.length - 1; index >= 0; index -= 1) {
+        if (history[index] === "O") {
+          break;
+        }
+        count += 1;
+      }
+
+      return count;
+    }
+
+    function getShiftStats(shiftTotals, nurses, shiftCode) {
+      const counts = nurses.map((nurse) => shiftTotals[nurse][shiftCode]);
+      return {
+        min: Math.min(...counts),
+        max: Math.max(...counts)
+      };
+    }
+
+    function isAllWorkingShift(shifts) {
+      return shifts.length > 0 && shifts.every((shift) => shift !== "O");
+    }
+
+    function getShiftChangePenalty(history, shiftCode) {
+      if (history.length === 0) {
+        return 0;
+      }
+
+      const last = history[history.length - 1];
+      const secondLast = history[history.length - 2];
+      let penalty = 0;
+
+      if (last === shiftCode) {
+        return -30;
+      }
+
+      if (last !== shiftCode) {
+        penalty += 20;
+      }
+
+      if (last !== "O" && shiftCode !== "O" && last !== shiftCode) {
+        penalty += 18;
+      }
+
+      if (secondLast === shiftCode && secondLast !== last) {
+        penalty += 40;
+      }
+
+      if (secondLast === "O" && shiftCode === "O" && last !== "O") {
+        penalty += 24;
+      }
+
+      if (secondLast && secondLast !== "O" && secondLast === shiftCode && last === "O") {
+        penalty += 24;
+      }
+
+      if (secondLast && secondLast !== last && last !== shiftCode && secondLast !== shiftCode) {
+        penalty += 30;
+      }
+
+      return penalty;
+    }
+
+    function getAllowedShifts(history) {
+      const allowed = new Set(["D", "E", "N", "O"]);
+      const last = history[history.length - 1];
+      const secondLast = history[history.length - 2];
+      const trailingWorking = countTrailingWorking(history);
+
+      if (trailingWorking >= 5) {
+        return ["O"];
+      }
+
+      if (history.length >= 3 && history.slice(-3).every((shift) => shift === "N")) {
+        return ["O"];
+      }
+
+      if (
+        history.length >= 4 &&
+        history.slice(-4, -1).every((shift) => shift === "N") &&
+        history[history.length - 1] === "O"
+      ) {
+        return ["O"];
+      }
+
+      if (last === "N") {
+        allowed.delete("D");
+        allowed.delete("E");
+      }
+
+      if (trailingWorking >= 4 && last !== "N") {
+        allowed.delete("N");
+      }
+
+      if (last === "N" && secondLast !== "N") {
+        return ["N"];
+      }
+
+      if (last === "E") {
+        allowed.delete("D");
+      }
+
+      if (secondLast === "N" && last === "O") {
+        allowed.delete("D");
+      }
+
+      if (secondLast && secondLast !== last) {
+        allowed.delete(secondLast);
+      }
+
+      if (countTrailing(history, "N") >= 3) {
+        allowed.delete("N");
+      }
+
+      return Array.from(allowed);
+    }
+
+    function buildSchedule(year, month, nurses, nurseRoles, needs) {
+      const daysInMonth = getDaysInMonth(year, month);
+      const shiftTotals = {};
+      const assignmentsByNurse = {};
+      const coverage = Array.from({ length: daysInMonth }, () => ({}));
+      const monthlyShiftDemand = { D: 0, E: 0, N: 0, O: 0 };
+
+      for (let day = 1; day <= daysInMonth; day += 1) {
+        const dayNeeds = getNeedsForDay(year, month, day, needs);
+        monthlyShiftDemand.D += dayNeeds.D;
+        monthlyShiftDemand.E += dayNeeds.E;
+        monthlyShiftDemand.N += dayNeeds.N;
+      }
+      monthlyShiftDemand.O = (daysInMonth * nurses.length) - monthlyShiftDemand.D - monthlyShiftDemand.E - monthlyShiftDemand.N;
+
+      const perNurseShiftTarget = {
+        D: monthlyShiftDemand.D / nurses.length,
+        E: monthlyShiftDemand.E / nurses.length,
+        N: monthlyShiftDemand.N / nurses.length,
+        O: monthlyShiftDemand.O / nurses.length
+      };
+
+      nurses.forEach((nurse) => {
+        shiftTotals[nurse] = { D: 0, E: 0, N: 0, O: 0, work: 0, total: 0 };
+        assignmentsByNurse[nurse] = [];
+      });
+
+      function assignDay(dayIndex) {
+        if (dayIndex === daysInMonth) {
+          return true;
+        }
+
+        const day = dayIndex + 1;
+        const dayNeeds = getNeedsForDay(year, month, day, needs);
+        const remaining = {
+          D: dayNeeds.D,
+          E: dayNeeds.E,
+          N: dayNeeds.N,
+          O: nurses.length - dayNeeds.D - dayNeeds.E - dayNeeds.N
+        };
+
+        const dayAssignments = {};
+        const optionsByNurse = {};
+        const shiftRoleCounts = {
+          D: { senior: 0, new: 0 },
+          E: { senior: 0, new: 0 },
+          N: { senior: 0, new: 0 }
+        };
+
+        nurses.forEach((nurse) => {
+          optionsByNurse[nurse] = getAllowedShifts(assignmentsByNurse[nurse]);
+        });
+
+        const nurseOrder = [...nurses].sort((a, b) => {
+          const optionGap = optionsByNurse[a].length - optionsByNurse[b].length;
+          if (optionGap !== 0) {
+            return optionGap;
+          }
+          const imbalanceA =
+            Math.abs(shiftTotals[a].D - perNurseShiftTarget.D) +
+            Math.abs(shiftTotals[a].E - perNurseShiftTarget.E) +
+            Math.abs(shiftTotals[a].N - perNurseShiftTarget.N) +
+            Math.abs(shiftTotals[a].O - perNurseShiftTarget.O);
+          const imbalanceB =
+            Math.abs(shiftTotals[b].D - perNurseShiftTarget.D) +
+            Math.abs(shiftTotals[b].E - perNurseShiftTarget.E) +
+            Math.abs(shiftTotals[b].N - perNurseShiftTarget.N) +
+            Math.abs(shiftTotals[b].O - perNurseShiftTarget.O);
+          if (imbalanceA !== imbalanceB) {
+            return imbalanceB - imbalanceA;
+          }
+          return shiftTotals[a].work - shiftTotals[b].work || a.localeCompare(b, "ko");
+        });
+
+        function canStillFill(unassignedNurses) {
+          const basicFill = ["D", "E", "N", "O"].every((shiftCode) => {
+            if (remaining[shiftCode] < 0) {
+              return false;
+            }
+
+            let possible = 0;
+            unassignedNurses.forEach((nurse) => {
+              if (optionsByNurse[nurse].includes(shiftCode)) {
+                possible += 1;
+              }
+            });
+            return possible >= remaining[shiftCode];
+          });
+
+          if (!basicFill) {
+            return false;
+          }
+
+          return ["D", "E", "N"].every((shiftCode) => {
+            if (dayNeeds[shiftCode] === 0) {
+              return true;
+            }
+
+            const currentSenior = shiftRoleCounts[shiftCode].senior;
+            const currentNew = shiftRoleCounts[shiftCode].new;
+            const availableSenior = unassignedNurses.filter((nurse) =>
+              nurseRoles[nurse] === "senior" && optionsByNurse[nurse].includes(shiftCode)
+            ).length;
+
+            if (currentSenior === 0 && availableSenior === 0) {
+              return false;
+            }
+
+            if (currentSenior === 0 && remaining[shiftCode] === 0) {
+              return false;
+            }
+
+            return currentNew <= 1;
+          });
+        }
+
+        function getShiftPriority(nurse, shiftCode) {
+          const totals = shiftTotals[nurse];
+          const history = assignmentsByNurse[nurse];
+          const stats = {
+            D: getShiftStats(shiftTotals, nurses, "D"),
+            E: getShiftStats(shiftTotals, nurses, "E"),
+            N: getShiftStats(shiftTotals, nurses, "N"),
+            O: getShiftStats(shiftTotals, nurses, "O")
+          };
+          const nextCounts = {
+            D: totals.D,
+            E: totals.E,
+            N: totals.N,
+            O: totals.O
+          };
+          nextCounts[shiftCode] += 1;
+
+          let priority = 0;
+
+          priority += Math.abs(nextCounts.D - perNurseShiftTarget.D) * 30;
+          priority += Math.abs(nextCounts.E - perNurseShiftTarget.E) * 30;
+          priority += Math.abs(nextCounts.N - perNurseShiftTarget.N) * 34;
+          priority += Math.abs(nextCounts.O - perNurseShiftTarget.O) * 24;
+
+          priority += (nextCounts.D - nextCounts.E) ** 2 * 5;
+          priority += (nextCounts.D - nextCounts.N) ** 2 * 5;
+          priority += (nextCounts.E - nextCounts.N) ** 2 * 5;
+
+          if (nextCounts[shiftCode] > stats[shiftCode].min) {
+            priority += (nextCounts[shiftCode] - stats[shiftCode].min) * 16;
+          }
+
+          const nextRange = Math.max(stats[shiftCode].max, nextCounts[shiftCode]) - stats[shiftCode].min;
+          priority += nextRange * 20;
+
+          priority += getShiftChangePenalty(history, shiftCode);
+          return priority;
+        }
+
+        function assignNurse(position) {
+          if (position === nurseOrder.length) {
+            if (remaining.D === 0 && remaining.E === 0 && remaining.N === 0 && remaining.O === 0) {
+              coverage[dayIndex] = { ...dayAssignments };
+              return assignDay(dayIndex + 1);
+            }
+            return false;
+          }
+
+          const nurse = nurseOrder[position];
+          const candidates = optionsByNurse[nurse]
+            .filter((shiftCode) => {
+              if (remaining[shiftCode] <= 0) {
+                return false;
+              }
+
+              if (shiftCode === "O") {
+                return true;
+              }
+
+              if (nurseRoles[nurse] === "new" && shiftRoleCounts[shiftCode].new >= 1) {
+                return false;
+              }
+
+              return true;
+            })
+            .sort((a, b) => getShiftPriority(nurse, a) - getShiftPriority(nurse, b));
+
+          for (const shiftCode of candidates) {
+            const role = nurseRoles[nurse];
+            dayAssignments[nurse] = shiftCode;
+            assignmentsByNurse[nurse].push(shiftCode);
+            shiftTotals[nurse][shiftCode] += 1;
+            if (shiftCode !== "O") {
+              shiftTotals[nurse].work += 1;
+              if (role === "senior") {
+                shiftRoleCounts[shiftCode].senior += 1;
+              }
+              if (role === "new") {
+                shiftRoleCounts[shiftCode].new += 1;
+              }
+            }
+            shiftTotals[nurse].total += 1;
+            remaining[shiftCode] -= 1;
+
+            const unassignedNurses = nurseOrder.slice(position + 1);
+            if (canStillFill(unassignedNurses) && assignNurse(position + 1)) {
+              return true;
+            }
+
+            delete dayAssignments[nurse];
+            assignmentsByNurse[nurse].pop();
+            shiftTotals[nurse][shiftCode] -= 1;
+            if (shiftCode !== "O") {
+              shiftTotals[nurse].work -= 1;
+              if (role === "senior") {
+                shiftRoleCounts[shiftCode].senior -= 1;
+              }
+              if (role === "new") {
+                shiftRoleCounts[shiftCode].new -= 1;
+              }
+            }
+            shiftTotals[nurse].total -= 1;
+            remaining[shiftCode] += 1;
+          }
+
+          return false;
+        }
+
+        return assignNurse(0);
+      }
+
+      if (!assignDay(0)) {
+        throw new Error("입력한 조건으로는 이번 달 전체 스케줄을 만들 수 없습니다. 인원 수나 필요 인원을 조정해보세요.");
+      }
+
+      return { year, month, nurses, nurseRoles, assignmentsByNurse, shiftTotals, coverage };
+    }
+
+    function renderSummary(schedule) {
+      summaryBox.innerHTML = "";
+      const chips = [
+        `간호사 ${schedule.nurses.length}명`,
+        `${schedule.year}년 ${schedule.month}월`,
+        `총 ${schedule.coverage.length}일`
+      ];
+
+      chips.forEach((text) => {
+        const span = document.createElement("span");
+        span.className = "chip";
+        span.textContent = text;
+        summaryBox.appendChild(span);
+      });
+    }
+
+    function renderTable(schedule) {
+      const days = schedule.coverage.length;
+      thead.innerHTML = "";
+      tbody.innerHTML = "";
+
+      const headRow = document.createElement("tr");
+      const nameHeader = document.createElement("th");
+      nameHeader.textContent = "간호사";
+      headRow.appendChild(nameHeader);
+
+      for (let day = 1; day <= days; day += 1) {
+        const th = document.createElement("th");
+        th.textContent = `${day}일`;
+        if (isWeekend(schedule.year, schedule.month, day)) {
+          th.style.background = "#f3e5d2";
+        }
+        headRow.appendChild(th);
+      }
+
+      ["D", "E", "N", "O"].forEach((shiftCode) => {
+        const th = document.createElement("th");
+        th.textContent = `${shiftCode} 합계`;
+        headRow.appendChild(th);
+      });
+
+      thead.appendChild(headRow);
+
+      schedule.nurses.forEach((nurse) => {
+        const tr = document.createElement("tr");
+        const nameCell = document.createElement("td");
+        nameCell.textContent = nurse;
+        tr.appendChild(nameCell);
+
+        schedule.assignmentsByNurse[nurse].forEach((shiftCode) => {
+          const td = document.createElement("td");
+          td.textContent = shiftCode;
+          td.className = `shift-${shiftCode}`;
+          tr.appendChild(td);
+        });
+
+        ["D", "E", "N", "O"].forEach((shiftCode) => {
+          const td = document.createElement("td");
+          td.textContent = schedule.shiftTotals[nurse][shiftCode];
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+    }
+
+    function setStatus(message, isError = false) {
+      statusBox.textContent = message;
+      statusBox.classList.toggle("error", isError);
+    }
+
+    function generateSchedule() {
+      try {
+        const year = Number(yearInput.value);
+        const month = Number(monthInput.value);
+        const nurses = uniqueNames(nursesInput.value);
+        syncRoleState(nurses);
+        const nurseRoles = { ...nurseRoleState };
+        const needs = {
+          weekday: {
+            D: Number(weekdayDayCountInput.value),
+            E: Number(weekdayEveningCountInput.value),
+            N: Number(weekdayNightCountInput.value)
+          },
+          weekend: {
+            D: Number(weekendDayCountInput.value),
+            E: Number(weekendEveningCountInput.value),
+            N: Number(weekendNightCountInput.value)
+          }
+        };
+
+        if (!year || month < 1 || month > 12) {
+          throw new Error("연도와 월을 올바르게 입력해주세요.");
+        }
+
+        if (nurses.length === 0) {
+          throw new Error("간호사 이름을 1명 이상 입력해주세요.");
+        }
+
+        const seniorCount = Object.values(nurseRoles).filter((role) => role === "senior").length;
+        if (seniorCount === 0) {
+          throw new Error("선임 간호사가 최소 1명은 필요합니다.");
+        }
+
+        if (
+          [...Object.values(needs.weekday), ...Object.values(needs.weekend)]
+            .some((value) => Number.isNaN(value) || value < 0)
+        ) {
+          throw new Error("필요 인원은 0 이상의 숫자로 입력해주세요.");
+        }
+
+        const weekdayRequired = needs.weekday.D + needs.weekday.E + needs.weekday.N;
+        const weekendRequired = needs.weekend.D + needs.weekend.E + needs.weekend.N;
+        if (weekdayRequired > nurses.length) {
+          throw new Error("평일 필요 인원 합계가 전체 간호사 수보다 많습니다.");
+        }
+
+        if (weekendRequired > nurses.length) {
+          throw new Error("주말 필요 인원 합계가 전체 간호사 수보다 많습니다.");
+        }
+
+        const weekdayActiveShifts = [needs.weekday.D, needs.weekday.E, needs.weekday.N].filter((count) => count > 0).length;
+        const weekendActiveShifts = [needs.weekend.D, needs.weekend.E, needs.weekend.N].filter((count) => count > 0).length;
+
+        if (seniorCount < weekdayActiveShifts || seniorCount < weekendActiveShifts) {
+          throw new Error("각 듀티마다 선임 1명이 필요해서 현재 선임 간호사 수로는 배정할 수 없습니다.");
+        }
+
+        const schedule = buildSchedule(year, month, nurses, nurseRoles, needs);
+        currentSchedule = schedule;
+
+        renderSummary(schedule);
+        renderTable(schedule);
+        setStatus(`${year}년 ${month}월 근무표를 생성했습니다. 각 간호사에게 매일 하나의 근무가 배정되었습니다.`);
+      } catch (error) {
+        currentSchedule = null;
+        thead.innerHTML = "";
+        tbody.innerHTML = "";
+        summaryBox.innerHTML = "";
+        setStatus(error.message, true);
+      }
+    }
+
+    function downloadCsv() {
+      if (!currentSchedule) {
+        setStatus("먼저 근무표를 생성해주세요.", true);
+        return;
+      }
+
+      const rows = [];
+      const header = ["간호사"];
+      for (let day = 1; day <= currentSchedule.coverage.length; day += 1) {
+        header.push(`${day}일`);
+      }
+      header.push("D 합계", "E 합계", "N 합계", "O 합계");
+      rows.push(header);
+
+      currentSchedule.nurses.forEach((nurse) => {
+        const row = [nurse, ...currentSchedule.assignmentsByNurse[nurse]];
+        row.push(
+          currentSchedule.shiftTotals[nurse].D,
+          currentSchedule.shiftTotals[nurse].E,
+          currentSchedule.shiftTotals[nurse].N,
+          currentSchedule.shiftTotals[nurse].O
+        );
+        rows.push(row);
+      });
+
+      const csv = "\uFEFF" + rows.map((row) => row.join(",")).join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `nurse-schedule-${currentSchedule.year}-${String(currentSchedule.month).padStart(2, "0")}.csv`;
+      link.click();
+      URL.revokeObjectURL(url);
+    }
+
+    generateBtn.addEventListener("click", generateSchedule);
+    csvBtn.addEventListener("click", downloadCsv);
+    nursesInput.addEventListener("input", renderRoleEditors);
+
+    setDefaults();
+    renderRoleEditors();
+    generateSchedule();
+  </script>
+</body>
+</html>
